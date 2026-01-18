@@ -1,10 +1,12 @@
-# Air Racing Optimization
+# Air Racing Trajectory Optimization
 
 Peter Sharpe
 
 -----
 
 This is an aircraft trajectory optimization case study focusing on fast, low-altitude flight through mountainous terrain. Ultimately, this nap-of-the-earth flight is often used for evading radar detection while reaching an objective.
+
+**Update: read more about this problem in this thesis: https://dspace.mit.edu/handle/1721.1/157809 (pg. 233-239)**
 
 Full video of optimized flight trajectory here: https://youtu.be/_HpraPLS6G4
 
@@ -61,7 +63,7 @@ Following the discrete pathfinding problem, we perform a 2D optimization study t
 
 This allows us to formulate the actual (continuous) objective function that we are interested in, which is roughly to minimize the following unitless quantity:
 
-(duration / (240 seconds))^4 + 15 * mean(terrain_altitude / (440 meters))
+$$\rm (duration / (240\ seconds))^4 + 15 \cdot mean((terrain\ altitude) / (440\ meters))$$
 
 A slight regularization penalty is added on the squared second derivative of any control inputs (in the 2D case, the input is essentially just the bearing angle as a function of time).
 
