@@ -1,0 +1,21 @@
+[project]
+name = "air-racing-optimization"
+version = "0.1.0"
+description = "Trajectory optimization of fast, low-altitude flight through mountainous terrain"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "aerosandbox @ git+https://github.com/peterdsharpe/AeroSandbox@7a5ae229",
+    "matplotlib",
+    "pyvista",
+    "rasterio",
+    "scikit-image",
+    "scipy",
+]
+
+[dependency-groups]
+test = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
