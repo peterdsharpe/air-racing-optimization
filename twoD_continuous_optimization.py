@@ -65,41 +65,36 @@ north = opti.variable(
 
 ds = opti.variable(
     init_guess=path_downsampled_length / N,
-    lower_bound=straight_line_distance / N * 0.9,
+    lower=straight_line_distance / N * 0.9,
 )
 dt = ds / assumed_airspeed
 duration = dt * N
 
 pos = np.stack([east, north], axis=1)
 
-opti.subject_to([
-    east[0] == terrain_data_zoomed["east_start"],
-    north[0] == terrain_data_zoomed["north_start"],
-    east[-1] == terrain_data_zoomed["east_end"],
-    north[-1] == terrain_data_zoomed["north_end"],
-])
-opti.subject_to(
-    (
-            np.diff(east) ** 2 +
-            np.diff(north) ** 2
-    ) / ds ** 2 == 1
-)
+opti.subject_to({
+    "east[0]": east[0] == terrain_data_zoomed["east_start"],
+    "north[0]": north[0] == terrain_data_zoomed["north_start"],
+    "east[-1]": east[-1] == terrain_data_zoomed["east_end"],
+    "north[-1]": north[-1] == terrain_data_zoomed["north_end"],
+    "equal_steps": (np.diff(east) ** 2 + np.diff(north) ** 2) / ds ** 2 == 1,
+})
 
-# from terrain_model.interpolated_model import get_elevation_interpolated_north_east
-from terrain_model.precomputed_interpolated_model import get_elevation_interpolated_north_east
+from terrain_model.interpolated_model import get_elevation_interpolated_north_east
 
 terrain_altitude = get_elevation_interpolated_north_east(
     query_points_north=north,
     query_points_east=east,
     resolution=terrain_resolution,
-    # terrain_data=terrain_data_zoomed
 )
-opti.subject_to([
-    (east - 1) / 1e4 > terrain_data_zoomed["east_edges"][0] / 1e4,
-    (east + 1) / 1e4 < terrain_data_zoomed["east_edges"][-1] / 1e4,
-    (north - 1) / 1e4 > terrain_data_zoomed["north_edges"][0] / 1e4,
-    (north + 1) / 1e4 < terrain_data_zoomed["north_edges"][-1] / 1e4,
-])
+opti.subject_to({  # Inside the terrain data
+    "east_inside": opti.bounded(
+        terrain_data_zoomed["east_edges"][0] + 1, east, terrain_data_zoomed["east_edges"][-1] - 1
+    ),
+    "north_inside": opti.bounded(
+        terrain_data_zoomed["north_edges"][0] + 1, north, terrain_data_zoomed["north_edges"][-1] - 1
+    ),
+}, scale=1e4)
 
 goal_direction = np.array([
     terrain_data_zoomed["east_end"] - terrain_data_zoomed["east_start"],
@@ -107,13 +102,10 @@ goal_direction = np.array([
 ])
 goal_direction /= np.linalg.norm(goal_direction)
 
-opti.subject_to([
-    np.dot(
-        [np.diff(east), np.diff(north)],
-        goal_direction,
-        manual=True
-    ) / ds > np.cosd(75)  # Max deviation from goal direction
-])
+opti.subject_to(
+    (np.diff(east) * goal_direction[0] + np.diff(north) * goal_direction[1]) / ds > np.cosd(75),
+    name="heading_from_goal",  # Max deviation from goal direction
+)
 
 # ### G constraint
 allowed_G = 9
@@ -125,7 +117,8 @@ de = np.diff(east)
 dn = np.diff(north)
 
 opti.subject_to(
-    (de[1:] * de[:-1] + dn[1:] * dn[:-1]) / ds ** 2 > np.cos(allowable_discrete_track_change)
+    (de[1:] * de[:-1] + dn[1:] * dn[:-1]) / ds ** 2 > np.cos(allowable_discrete_track_change),
+    name="turn_rate",
 )
 
 # track = opti.variable(
@@ -144,17 +137,13 @@ track = np.arctan2(
     np.diff(north),
 )
 track_0 = 115.68559831535446847
-opti.subject_to([
+opti.subject_to(
     (np.diff(east)[0] * np.sind(track_0) + np.diff(north)[0] * np.cosd(track_0)) / ds > 0.99,
-    # np.arctan2(np.diff(east), np.diff(north))[0] == np.radians(115.68559831535446847),
-    # np.cos(np.diff(track)) > np.cos(allowable_discrete_track_change),
-    # np.diff(east) / 1e3 > 0
-])
-from aerosandbox.numpy import integrate_discrete as nid
-
+    name="initial_track",
+)
 wiggliness = np.mean(
-    nid.integrate_discrete_squared_curvature(north)
-    + nid.integrate_discrete_squared_curvature(east)
+    np.integrate_discrete_squared_curvature(north)
+    + np.integrate_discrete_squared_curvature(east)
 )
 
 opti.minimize(
@@ -164,9 +153,10 @@ opti.minimize(
 )
 
 sol = opti.solve(
-    behavior_on_failure="return_last",
-    max_iter=1000
+    on_failure="last",
+    max_iter=1000,
 )
+print(f"2D: {sol.status} after {sol.iterations} iterations, duration {sol(duration):.2f} s")
 
 solution_quantities = {
     "N"               : N,

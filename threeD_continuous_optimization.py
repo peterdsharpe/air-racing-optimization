@@ -2,47 +2,32 @@ from twoD_continuous_optimization import terrain_data_zoomed, solution_quantitie
 import aerosandbox as asb
 import aerosandbox.numpy as np
 from aerosandbox.tools import units as u
-from scipy import interpolate
 import matplotlib.pyplot as plt
 import aerosandbox.tools.pretty_plots as p
-from airplane import airplane  # See cessna152.py for details.
 import pyvista as pv
-from aerosandbox.numpy import integrate_discrete as nid
 
 N = solution_quantities["N"]
 
-initial_state = asb.DynamicsPointMass3DSpeedGammaTrack(
-    mass_props=asb.MassProperties(mass=0),  # Placeholder
-    x_e=terrain_data_zoomed["north_start"],
-    y_e=terrain_data_zoomed["east_start"],
-    z_e=-1201.11 * u.foot,
-    speed=800 * u.foot / u.sec,
-    gamma=None,
-    track=np.radians(115.68559831535446847),
-    alpha_deg=None,
-    beta_deg=None,
-    bank=0
-)
-
-final_state = asb.DynamicsPointMass3DSpeedGammaTrack(
-    mass_props=asb.MassProperties(mass=0),  # Placeholder
-    x_e=terrain_data_zoomed["north_end"],
-    y_e=terrain_data_zoomed["east_end"],
-    z_e=None,
-    speed=None,
-    gamma=None,
-    track=None,
-    alpha_deg=None,
-    beta_deg=None,
-    bank=None,
-)
+### Boundary conditions: the states that are known at the start and at the end
+initial_state = {
+    "x_e": terrain_data_zoomed["north_start"],
+    "y_e": terrain_data_zoomed["east_start"],
+    "z_e": -1201.11 * u.foot,
+    "speed": 800 * u.foot / u.sec,
+    "track": np.radians(115.68559831535446847),
+    "bank": 0,
+}
+final_state = {
+    "x_e": terrain_data_zoomed["north_end"],
+    "y_e": terrain_data_zoomed["east_end"],
+}
 
 ### Initialize the problem
 print("Solving 3D problem...")
 opti = asb.Opti()
 
 ### Define time. Note that the horizon length is unknown.
-duration = opti.variable(init_guess=solution_quantities["duration"], lower_bound=0)
+duration = opti.variable(init_guess=solution_quantities["duration"], lower=0)
 
 time = np.linspace(0, duration, N)
 dt = duration / (N - 1)
@@ -62,69 +47,48 @@ dyn = asb.DynamicsPointMass3DSpeedGammaTrack(
     ),
     speed=opti.variable(
         init_guess=solution_quantities["assumed_airspeed"],
-        n_vars=N,
-        lower_bound=10,
+        shape=N,
+        lower=10,
     ),
     gamma=opti.variable(
         init_guess=solution_quantities["gamma"],
-        n_vars=N,
-        lower_bound=np.radians(-45),
-        upper_bound=np.radians(45)
+        lower=np.radians(-45),
+        upper=np.radians(45)
     ),
     track=opti.variable(
         init_guess=solution_quantities["track"],
-        n_vars=N,
     ),
     alpha_deg=opti.variable(
         init_guess=1,
-        n_vars=N,
-        lower_bound=-15,
-        upper_bound=15
+        shape=N,
+        lower=-15,
+        upper=15
     ),
     beta_deg=np.zeros(N),
     bank=opti.variable(
         init_guess=solution_quantities["bank"],
-        lower_bound=np.radians(-150),
-        upper_bound=np.radians(150),
+        lower=np.radians(-150),
+        upper=np.radians(150),
     )
 )
 
-for state in list(dyn.state.keys()) + ["alpha_deg", "beta_deg", "bank"]:
-    if getattr(initial_state, state) is not None:
-        print(f"Constraining initial state for '{state}'...")
-        if getattr(initial_state, state) == 0:
-            opti.subject_to(
-                getattr(dyn, state)[0] == getattr(initial_state, state)
-            )
-        else:
-            opti.subject_to(
-                getattr(dyn, state)[0] / getattr(initial_state, state) == 1
-            )
-
-    if getattr(final_state, state) is not None:
-        print(f"Constraining final   state for '{state}'...")
-        if getattr(final_state, state) == 0:
-            opti.subject_to(
-                getattr(dyn, state)[-1] == getattr(final_state, state)
-            )
-        else:
-            opti.subject_to(
-                getattr(dyn, state)[-1] / getattr(final_state, state) == 1
-            )
+for index, states in [(0, initial_state), (-1, final_state)]:
+    for state, value in states.items():
+        opti.subject_to(
+            getattr(dyn, state)[index] == value,
+            scale=abs(value) or None,
+            name=f"{state}[{index}]",
+        )
 
 # Add some constraints on rate of change of inputs (alpha and bank angle)
-pitch_rate = np.diff(dyn.alpha_deg) / dt  # deg/sec
 roll_rate = np.diff(np.degrees(dyn.bank)) / dt  # deg/sec
-opti.subject_to([
-    np.diff(dyn.alpha_deg) / 10 < 1,
-    np.diff(dyn.alpha_deg) / 10 > -1,
-    np.diff(np.degrees(dyn.bank)) / 90 < 1,
-    np.diff(np.degrees(dyn.bank)) / 90 > -1,
-    np.diff(np.degrees(dyn.track)) / 60 < 1,
-    np.diff(np.degrees(dyn.track)) / 60 > -1,
-    roll_rate / 180 < 1,
-    roll_rate / 180 > -1,
-])
+for name, step, limit in [
+    ("alpha_step", np.diff(dyn.alpha_deg), 10),  # deg
+    ("bank_step", np.diff(np.degrees(dyn.bank)), 90),  # deg
+    ("track_step", np.diff(np.degrees(dyn.track)), 60),  # deg
+    ("roll_rate", roll_rate, 180),  # deg/sec
+]:
+    opti.subject_to(opti.bounded(-limit, step, limit), scale=limit, name=name)
 
 ### Add in forces
 dyn.add_gravity_force(g=9.81)
@@ -154,9 +118,9 @@ drag *= 1 + roll_rate_drag_multiplier
 
 throttle = opti.variable(
     init_guess=1,
-    n_vars=N,
-    lower_bound=0,
-    upper_bound=1,
+    shape=N,
+    lower=0,
+    upper=1,
 )
 # throttle = 1
 thrust = throttle * max_thrust
@@ -174,24 +138,26 @@ terrain_altitude = get_elevation_interpolated_north_east(
     resolution=terrain_resolution,
     terrain_data=terrain_data_zoomed
 )
-opti.subject_to([
-    (dyn.y_e - 1) / 1e4 > terrain_data_zoomed["east_edges"][0] / 1e4,
-    (dyn.y_e + 1) / 1e4 < terrain_data_zoomed["east_edges"][-1] / 1e4,
-    (dyn.x_e - 1) / 1e4 > terrain_data_zoomed["north_edges"][0] / 1e4,
-    (dyn.x_e + 1) / 1e4 < terrain_data_zoomed["north_edges"][-1] / 1e4,
-])
+opti.subject_to({  # Inside the terrain data
+    "east_inside": opti.bounded(
+        terrain_data_zoomed["east_edges"][0] + 1, dyn.y_e, terrain_data_zoomed["east_edges"][-1] - 1
+    ),
+    "north_inside": opti.bounded(
+        terrain_data_zoomed["north_edges"][0] + 1, dyn.x_e, terrain_data_zoomed["north_edges"][-1] - 1
+    ),
+}, scale=1e4)
 altitude_agl = dyn.altitude - terrain_altitude
 
 altitude_agl_limit = 50 * u.foot
 
-opti.subject_to([
-    altitude_agl / altitude_agl_limit > 1,
-    nid.integrate_discrete_intervals(
+opti.subject_to({
+    "altitude_agl_min": altitude_agl >= altitude_agl_limit,
+    "altitude_agl_min_between_points": np.integrate_discrete_intervals(
         altitude_agl,
         multiply_by_dx=False,
         method="cubic"
-    ) / altitude_agl_limit > 1,
-])
+    ) >= altitude_agl_limit,
+}, scale=altitude_agl_limit)
 
 
 # goal_direction = np.array([
@@ -211,28 +177,25 @@ opti.subject_to([
 
 ### Add G-force constraints
 # accel_G = -aero["F_w"][2] / dyn.mass_props.mass / 9.81
-opti.subject_to([
-    accel_G < 9,
-    accel_G > -0.5
-])
+opti.subject_to(opti.bounded(-0.5, accel_G, 9), name="accel_G")
 
 ### Finalize the problem
 dyn.constrain_derivatives(
     opti,
     time,
-    method="trapz",
+    method="trapezoidal",
 )  # Apply the dynamics constraints created up to this point
 
 wiggliness = np.mean(
-    nid.integrate_discrete_squared_curvature(
+    np.integrate_discrete_squared_curvature(
         dyn.alpha_deg / 5,
         time,
     )
-    + nid.integrate_discrete_squared_curvature(
+    + np.integrate_discrete_squared_curvature(
         dyn.bank / np.radians(90),
         time,
     )
-    + nid.integrate_discrete_squared_curvature(
+    + np.integrate_discrete_squared_curvature(
         throttle / 1,
         time,
     )
@@ -246,12 +209,10 @@ opti.minimize(
 )
 
 sol = opti.solve(
-    behavior_on_failure="return_last",
+    on_failure="last",
     max_iter=1000000,
-    options={
-        # "ipopt.mu_strategy": "monotone"
-    }
 )
+print(f"3D: {sol.status} after {sol.iterations} iterations, duration {sol(duration):.2f} s")
 
 dyn.other_fields = {
     "throttle": throttle,
