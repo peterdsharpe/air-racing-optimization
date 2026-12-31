@@ -12,7 +12,7 @@ def test_3D_optimum():
     assert trajectory.sol.success
     # Recorded with AeroSandbox 5 on an AMD EPYC 7J13, where it is the same to the last digit from run to run. The
     # problem has many local optima nearby, and another CPU takes another path through them, as do another linear
-    # solver or version: 0.6% lower objective, 1.1% longer, 0.8% lower on another node of the same cluster.
+    # solver or version: on another node of the same cluster, the objective was 0.6% lower.
     assert trajectory.sol.objective == pytest.approx(15.8314, rel=1e-2)
     assert trajectory.dyn.other_fields["time"][-1] == pytest.approx(259.22, rel=2e-2)  # s
     assert np.mean(trajectory.dyn.altitude) == pytest.approx(430.10, rel=2e-2)  # m

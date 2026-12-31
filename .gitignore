@@ -286,3 +286,6 @@ TSWLatexianTemp*
 
 # xwatermark package
 *.xwm
+
+## uv
+.venv/
