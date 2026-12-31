@@ -5,7 +5,7 @@ description = "Trajectory optimization of fast, low-altitude flight through moun
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "aerosandbox @ git+https://github.com/peterdsharpe/AeroSandbox@7a5ae229",
+    "aerosandbox @ git+https://github.com/peterdsharpe/AeroSandbox@ec88f998",
     "matplotlib",
     "pyvista",
     "rasterio",
