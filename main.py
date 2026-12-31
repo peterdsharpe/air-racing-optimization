@@ -24,8 +24,8 @@ initial_state = asb.DynamicsPointMass3DSpeedGammaTrack(
     speed=67 * u.knot,
     gamma=0,
     track=None,
-    alpha=None,
-    beta=None,
+    alpha_deg=None,
+    beta_deg=None,
     bank=0
 )
 
@@ -37,8 +37,8 @@ final_state = asb.DynamicsPointMass3DSpeedGammaTrack(
     speed=None,
     gamma=None,
     track=None,
-    alpha=None,
-    beta=None,
+    alpha_deg=None,
+    beta_deg=None,
     bank=None,
 )
 
@@ -106,13 +106,13 @@ dyn = asb.DynamicsPointMass3DSpeedGammaTrack(
         ),
         n_vars=N,
     ),
-    alpha=opti.variable(
+    alpha_deg=opti.variable(
         init_guess=5,
         n_vars=N,
         lower_bound=-15,
         upper_bound=15
     ),
-    beta=np.zeros(N),
+    beta_deg=np.zeros(N),
     bank=opti.variable(
         init_guess=np.radians(0),
         n_vars=N,
@@ -135,11 +135,11 @@ for state in dyn.state.keys():
         )
 
 # Add some constraints on rate of change of inputs (alpha and bank angle)
-pitch_rate = np.diff(dyn.alpha) / np.diff(time)  # deg/sec
+pitch_rate = np.diff(dyn.alpha_deg) / np.diff(time)  # deg/sec
 roll_rate = np.diff(np.degrees(dyn.bank)) / np.diff(time)  # deg/sec
 opti.subject_to([
-    np.diff(dyn.alpha) < 3,
-    np.diff(dyn.alpha) > -3,
+    np.diff(dyn.alpha_deg) < 3,
+    np.diff(dyn.alpha_deg) > -3,
     np.diff(np.degrees(dyn.bank)) < 15,
     np.diff(np.degrees(dyn.bank)) > -15,
     np.diff(np.degrees(dyn.track)) < 20,
@@ -157,7 +157,7 @@ aero = asb.AeroBuildup(
 ).run()
 
 dyn.add_force(
-    *aero["F_w"],
+    *np.unstack(aero["F_w"], axis=-1),
     axes="wind"
 )
 
@@ -201,7 +201,7 @@ opti.minimize(
 )  # Minimize the starting altitude
 
 ### Add G-force constraints
-accel_G = -aero["F_w"][2] / dyn.mass_props.mass / 9.81
+accel_G = -aero["F_w"][..., 2] / dyn.mass_props.mass / 9.81
 opti.subject_to([
     accel_G < 6,
     accel_G > -3

@@ -24,8 +24,8 @@ initial_state = asb.DynamicsPointMass3DSpeedGammaTrack(
     speed=67 * u.knot,
     gamma=0,
     track=None,
-    alpha=None,
-    beta=None,
+    alpha_deg=None,
+    beta_deg=None,
     bank=0
 )
 
@@ -37,8 +37,8 @@ final_state = asb.DynamicsPointMass3DSpeedGammaTrack(
     speed=None,
     gamma=None,
     track=None,
-    alpha=None,
-    beta=None,
+    alpha_deg=None,
+    beta_deg=None,
     bank=None,
 )
 
@@ -69,8 +69,8 @@ dyn_init_guess = asb.DynamicsPointMass3DSpeedGammaTrack(
         d_position[1],
         d_position[0],
     ),
-    alpha=np.ones(N) * 1,
-    beta=np.zeros(N),
+    alpha_deg=np.ones(N) * 1,
+    beta_deg=np.zeros(N),
     bank=np.ones(N) * np.radians(0),
 )
 
@@ -119,12 +119,12 @@ for resolution in resolutions:
             scale=0.1,
         ),
         track=opti.variable(init_guess=dyns[-1].track),
-        alpha=opti.variable(
-            init_guess=dyns[-1].alpha,
+        alpha_deg=opti.variable(
+            init_guess=dyns[-1].alpha_deg,
             lower_bound=-15,
             upper_bound=15
         ),
-        beta=np.zeros(N),
+        beta_deg=np.zeros(N),
         bank=opti.variable(
             init_guess=dyns[-1].bank,
             lower_bound=np.radians(-180),
@@ -146,11 +146,11 @@ for resolution in resolutions:
             )
 
     # Add some constraints on rate of change of inputs (alpha and bank angle)
-    pitch_rate = np.diff(dyn.alpha) / np.diff(time)  # deg/sec
+    pitch_rate = np.diff(dyn.alpha_deg) / np.diff(time)  # deg/sec
     roll_rate = np.diff(np.degrees(dyn.bank)) / np.diff(time)  # deg/sec
     opti.subject_to([
-        np.diff(dyn.alpha) < 3,
-        np.diff(dyn.alpha) > -3,
+        np.diff(dyn.alpha_deg) < 3,
+        np.diff(dyn.alpha_deg) > -3,
         np.diff(np.degrees(dyn.bank)) < 15,
         np.diff(np.degrees(dyn.bank)) > -15,
         np.diff(np.degrees(dyn.track)) < 20,
@@ -168,7 +168,7 @@ for resolution in resolutions:
     ).run()
 
     dyn.add_force(
-        *aero["F_w"],
+        *np.unstack(aero["F_w"], axis=-1),
         axes="wind"
     )
 
@@ -213,7 +213,7 @@ for resolution in resolutions:
     )  # Minimize the starting altitude
 
     ### Add G-force constraints
-    accel_G = -aero["F_w"][2] / dyn.mass_props.mass / 9.81
+    accel_G = -aero["F_w"][..., 2] / dyn.mass_props.mass / 9.81
     opti.subject_to([
         accel_G < 6,
         accel_G > -1

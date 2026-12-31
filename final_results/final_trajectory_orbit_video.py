@@ -149,7 +149,7 @@ for i in tqdm(range((N - 1))):
         f"Airspeed: {dyn.speed[i]:.0f} m/s",
         f"Altitude: {dyn.altitude[i]:.0f} m",
         f"Altitude AGL: {dyn.altitude[i] - terrain_altitude_interpolator((dyn.x_e[i], dyn.y_e[i])):.0f} m",
-        f"AoA: {np.degrees(dyn.alpha[i]):.1f} deg",
+        f"AoA: {dyn.alpha_deg[i]:.1f} deg",
         f"Bank: {np.degrees(dyn.bank[i]):.0f} deg",
         f"Gamma: {np.degrees(dyn.gamma[i]):.0f} deg",
         f"Bearing: {np.degrees(dyn.track[i]):.0f} deg",
