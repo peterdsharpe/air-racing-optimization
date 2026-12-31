@@ -9,7 +9,7 @@ dyn: asb.DynamicsPointMass3DSpeedGammaTrack = asb.load(
     "./dyn.asb"
 )
 
-time: np.ndarray = np.load("./time.npy")
+time: np.ndarray = dyn.other_fields["time"]
 
 speedup_over_realtime = 1
 video_fps = 60
