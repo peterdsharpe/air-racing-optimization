@@ -19,8 +19,8 @@ initial_state = asb.DynamicsPointMass3DSpeedGammaTrack(
     speed=800 * u.foot / u.sec,
     gamma=None,
     track=np.radians(115.68559831535446847),
-    alpha=None,
-    beta=None,
+    alpha_deg=None,
+    beta_deg=None,
     bank=0
 )
 
@@ -32,8 +32,8 @@ final_state = asb.DynamicsPointMass3DSpeedGammaTrack(
     speed=None,
     gamma=None,
     track=None,
-    alpha=None,
-    beta=None,
+    alpha_deg=None,
+    beta_deg=None,
     bank=None,
 )
 
@@ -75,13 +75,13 @@ dyn = asb.DynamicsPointMass3DSpeedGammaTrack(
         init_guess=solution_quantities["track"],
         n_vars=N,
     ),
-    alpha=opti.variable(
+    alpha_deg=opti.variable(
         init_guess=1,
         n_vars=N,
         lower_bound=-15,
         upper_bound=15
     ),
-    beta=np.zeros(N),
+    beta_deg=np.zeros(N),
     bank=opti.variable(
         init_guess=solution_quantities["bank"],
         lower_bound=np.radians(-150),
@@ -89,7 +89,7 @@ dyn = asb.DynamicsPointMass3DSpeedGammaTrack(
     )
 )
 
-for state in list(dyn.state.keys()) + ["alpha", "beta", "bank"]:
+for state in list(dyn.state.keys()) + ["alpha_deg", "beta_deg", "bank"]:
     if getattr(initial_state, state) is not None:
         print(f"Constraining initial state for '{state}'...")
         if getattr(initial_state, state) == 0:
@@ -113,11 +113,11 @@ for state in list(dyn.state.keys()) + ["alpha", "beta", "bank"]:
             )
 
 # Add some constraints on rate of change of inputs (alpha and bank angle)
-pitch_rate = np.diff(dyn.alpha) / dt  # deg/sec
+pitch_rate = np.diff(dyn.alpha_deg) / dt  # deg/sec
 roll_rate = np.diff(np.degrees(dyn.bank)) / dt  # deg/sec
 opti.subject_to([
-    np.diff(dyn.alpha) / 10 < 1,
-    np.diff(dyn.alpha) / 10 > -1,
+    np.diff(dyn.alpha_deg) / 10 < 1,
+    np.diff(dyn.alpha_deg) / 10 > -1,
     np.diff(np.degrees(dyn.bank)) / 90 < 1,
     np.diff(np.degrees(dyn.bank)) / 90 > -1,
     np.diff(np.degrees(dyn.track)) / 60 < 1,
@@ -137,7 +137,7 @@ dyn.add_gravity_force(g=9.81)
 # ).run()
 
 wing_area = 38
-CL = (2 * np.pi * np.radians(dyn.alpha))  # Very crude model
+CL = (2 * np.pi * np.radians(dyn.alpha_deg))  # Very crude model
 lift = dyn.op_point.dynamic_pressure() * wing_area * CL
 accel_G = lift / dyn.mass_props.mass / 9.81
 max_thrust = (79e3 * 2) * dyn.op_point.atmosphere.density() / 1.225
@@ -225,7 +225,7 @@ dyn.constrain_derivatives(
 
 wiggliness = np.mean(
     nid.integrate_discrete_squared_curvature(
-        dyn.alpha / 5,
+        dyn.alpha_deg / 5,
         time,
     )
     + nid.integrate_discrete_squared_curvature(

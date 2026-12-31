@@ -42,13 +42,13 @@ airplane = asb.Airplane(
                     xyz_le=[0, 0, 0],
                     chord=ft(3, 8),
                     airfoil=asb.Airfoil("naca0012"),
-                    twist=-2
+                    twist_deg=-2
                 ),
                 asb.WingXSec(
                     xyz_le=[ft(1), ft(10) / 2, 0],
                     chord=ft(2, 4 + 3 / 8),
                     airfoil=asb.Airfoil("naca0012"),
-                    twist=-2
+                    twist_deg=-2
                 )
             ],
             symmetric=True
