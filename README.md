@@ -32,12 +32,12 @@ This task is identical to one of the "Top Gun Maverick" low-altitude flight chal
 The code needs Python 3.11 or newer and AeroSandbox 5 (`pyproject.toml` has the exact version). With [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv run terrain_model/download_raw_data.py  # The USGS terrain tiles, about 110 MB
+uv run terrain_model/download_raw_data.py  # The USGS terrain tiles, about 170 MB
 uv run threeD_continuous_optimization.py  # All three steps below, then the plots
 uv run --group test pytest  # Checks that the pipeline solves to the recorded optimum
 ```
 
-The whole pipeline takes about two minutes on one core. The 3D optimum has a duration of 258 s and a mean altitude of 432 m above sea level, 18 m above the terrain on average; `final_results/` has the recorded trajectory and the scripts that made the figures and videos.
+The whole pipeline takes about two minutes on one core. The 3D optimum has a duration of 259 s and a mean altitude of 430 m above sea level, 18 m above the terrain on average; `final_results/` has the recorded trajectory and the scripts that made the figures and videos.
 
 This problem has many local optima close to each other: another AeroSandbox version, linear solver, or initial guess can end about 1% away.
 
@@ -51,7 +51,7 @@ In this case study, this is done through a series of sequential optimization ste
 
 ### Step 0: Terrain Data
 
-Terrain data around Riffe Lake is obtained from the USGS dataset, at 1-arcsecond resolution (roughly 20 x 30 meter resolution): two 1 x 1 degree tiles, which `terrain_model/download_raw_data.py` downloads. The data is on a regular 2D grid. The optimizations see it through `asb.InterpolatedModel`, a smooth (cubic B-spline) interpolation of a resampled grid.
+Terrain data around Riffe Lake is obtained from the USGS dataset, at 1-arcsecond resolution (roughly 20 x 30 meter resolution): three 1 x 1 degree tiles, which `terrain_model/download_raw_data.py` downloads. The data is on a regular 2D grid. The optimizations see it through `asb.InterpolatedModel`, a smooth (cubic B-spline) interpolation of a resampled grid.
 
 ### Step 1: Pathfinding
 

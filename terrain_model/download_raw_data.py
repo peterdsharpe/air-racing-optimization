@@ -1,9 +1,9 @@
-"""Downloads the USGS terrain tiles that `load_raw_data.py` reads (1 arc-second, about 110 MB) into `raw_data/`."""
+"""Downloads the USGS terrain tiles that `load_raw_data.py` reads (1 arc-second, about 170 MB) into `raw_data/`."""
 from pathlib import Path
 from urllib.request import urlretrieve
 
 terrain_folder = Path(__file__).parent / "raw_data"
-tiles = ["n47w123", "n47w122"]  # Each 1 x 1 degree, named by its northwest corner: 46-47 N, 123-121 W
+tiles = ["n47w123", "n47w122", "n47w121"]  # Each 1 x 1 degree, named by its northwest corner: 46-47 N, 123-120 W
 
 
 def download_raw_data():
