@@ -1,12 +1,7 @@
-from terrain_model.load_raw_data import terrain_data, north_east_to_normalized_coordinates, lat_lon_to_north_east
-from terrain_model.dct_algorithms import dctn, manual_inverse_continuous_cosine_transform
-from scipy import fft, ndimage, interpolate
-import numpy as np
+from terrain_model.load_raw_data import terrain_data, lat_lon_to_north_east
+from scipy import ndimage
 import aerosandbox as asb
 import aerosandbox.numpy as np
-from scipy import interpolate
-import matplotlib.pyplot as plt
-import aerosandbox.tools.pretty_plots as p
 
 _default_resolution = (100, 300)
 

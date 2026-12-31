@@ -4,7 +4,11 @@ import numpy as np
 
 terrain_folder = Path(__file__).parent / "raw_data"
 
-terrain_files = terrain_folder.glob("*.tif")
+terrain_files = sorted(terrain_folder.glob("*.tif"))
+if not terrain_files:
+    raise FileNotFoundError(
+        f"No terrain data in {terrain_folder}: run `python terrain_model/download_raw_data.py` first."
+    )
 
 
 def assert_close_to_integer_and_round(x, atol=1e-3):
